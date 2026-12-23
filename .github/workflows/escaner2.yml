@@ -13,19 +13,38 @@ jobs:
           python-version: "3.12"
       - name: Ejecutar escaner
         env:
-          TWELVE_API_KEY: ${{ secrets.TWELVEDATA_KEY }}
-          TWELVE_API_KEY2: ${{ secrets.TWELVE_DATA_API_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          pip install requests
-          python - << 'PY'
+          pip install requests -q
+          python3 << 'PY'
           import os, requests
-          key = os.environ.get("TWELVE_API_KEY") or os.environ.get("TWELVE_API_KEY2")
-          r = requests.get("https://api.twelvedata.com/price", params={"symbol":"XAU/USD","apikey":key}, timeout=30)
-          print(r.text)
-          precio = r.json().get("price", "sin dato")
-          msg = f"Oro XAU/USD: {precio}"
-          requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage", data={"chat_id": os.environ["CHAT_ID"], "text": msg}, timeout=30)
-          print(msg)
+          TOKEN=os.environ["TELEGRAM_TOKEN"]; CHAT=os.environ["CHAT_ID"]
+          def enviar(m):
+              r=requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",data={"chat_id":CHAT,"text":m})
+              print("Telegram:",r.status_code,r.text)
+          def ema(a,p):
+              k=2/(p+1); e=a[0]
+              for v in a: e=v*k+e*(1-k)
+              return e
+          def rsi(a):
+              g=l=0
+              for i in range(len(a)-14,len(a)):
+                  d=a[i]-a[i-1]
+                  if d>0: g+=d
+                  else: l-=d
+              return 100-100/(1+g/(l or 1))
+          def fuerza(c):
+              p,e9,e21,rs=c[-1],ema(c,9),ema(c,21),rsi(c)
+              return (e9>e21)+(p>e9)+(rs>50)+(p>e21),p,rs
+          d=requests.get("https://data-api.binance.vision/api/v3/klines",params={"symbol":"PAXGUSDT","interval":"5m","limit":60}).json()
+          c=[float(x[4]) for x in d]
+          s,p,rs=fuerza(c); sa,_,_=fuerza(c[:-1])
+          print(f"Oro {p:.2f} Fuerza {s}/4 RSI {rs:.1f} Anterior {sa}/4")
+          if s==4 and sa<4:
+              enviar(f"🟢 COMPRA ORO 4/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
+          elif s==0 and sa>0:
+              enviar(f"🔴 VENTA ORO 0/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
+          else:
+              print("Sin senal nueva")
           PY
