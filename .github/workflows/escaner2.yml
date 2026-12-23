@@ -15,6 +15,7 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENTO: ${{ github.event_name }}
         run: |
           pip install requests -q
           python3 << 'PY'
@@ -41,7 +42,9 @@ jobs:
           c=[float(x[4]) for x in d]
           s,p,rs=fuerza(c); sa,_,_=fuerza(c[:-1])
           print(f"Oro {p:.2f} Fuerza {s}/4 RSI {rs:.1f} Anterior {sa}/4")
-          if s==4 and sa<4:
+          if os.environ.get("EVENTO")=="workflow_dispatch":
+              enviar(f"✅ Prueba OK\nOro: {p:.2f}\nFuerza: {s}/4\nRSI: {rs:.1f}")
+          elif s==4 and sa<4:
               enviar(f"🟢 COMPRA ORO 4/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
           elif s==0 and sa>0:
               enviar(f"🔴 VENTA ORO 0/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
