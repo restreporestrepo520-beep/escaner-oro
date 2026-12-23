@@ -1,50 +1,23 @@
-name: Escaner Oro
+name: Escanear Oro
 on:
-  workflow_dispatch:
   schedule:
-  - cron: "2-59/5 * * * *"
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
-  escaner:
+  escanear:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Ejecutar escaner
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          pip install requests -q
-          python3 << 'PY'
-          import os, requests
-          TOKEN=os.environ["TELEGRAM_TOKEN"]; CHAT=os.environ["CHAT_ID"]
-          def enviar(m):
-              r=requests.post(f"https://api.telegram.org/bot{TOKEN}/sendMessage",data={"chat_id":CHAT,"text":m})
-              print("Telegram:",r.status_code,r.text)
-          def ema(a,p):
-              k=2/(p+1); e=a[0]
-              for v in a: e=v*k+e*(1-k)
-              return e
-          def rsi(a):
-              g=l=0
-              for i in range(len(a)-14,len(a)):
-                  d=a[i]-a[i-1]
-                  if d>0: g+=d
-                  else: l-=d
-              return 100-100/(1+g/(l or 1))
-          def fuerza(c):
-              p,e9,e21,rs=c[-1],ema(c,9),ema(c,21),rsi(c)
-              return (e9>e21)+(p>e9)+(rs>50)+(p>e21),p,rs
-          d=requests.get("https://data-api.binance.vision/api/v3/klines",params={"symbol":"PAXGUSDT","interval":"5m","limit":60}).json()
-          c=[float(x[4]) for x in d]
-          s,p,rs=fuerza(c); sa,_,_=fuerza(c[:-1])
-          print(f"Oro {p:.2f} Fuerza {s}/4 RSI {rs:.1f} Anterior {sa}/4")
-          if s==4 and sa<4:
-              enviar(f"🟢 COMPRA ORO 4/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
-          elif s==0 and sa>0:
-              enviar(f"🔴 VENTA ORO 0/4\nPrecio: {p:.2f}\nRSI: {rs:.1f}")
-          else:
-              print("Sin senal nueva")
-          PY
+          python-version: "3.11"
+      - run: pip install requests
+      - run: python escaner2.py
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@github.com"
+          git add estado.json || true
+          git commit -m "estado" || true
+          git push || true
