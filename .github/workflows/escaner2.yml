@@ -1,0 +1,31 @@
+name: Escaner Oro
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+jobs:
+  escaner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ejecutar escaner
+        env:
+          TWELVE_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          TWELVE_API_KEY2: ${{ secrets.TWELVE_DATA_API_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: |
+          pip install requests
+          python - << 'PY'
+          import os, requests
+          key = os.environ.get("TWELVE_API_KEY") or os.environ.get("TWELVE_API_KEY2")
+          r = requests.get("https://api.twelvedata.com/price", params={"symbol":"XAU/USD","apikey":key}, timeout=30)
+          print(r.text)
+          precio = r.json().get("price", "sin dato")
+          msg = f"Oro XAU/USD: {precio}"
+          requests.post(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage", data={"chat_id": os.environ["CHAT_ID"], "text": msg}, timeout=30)
+          print(msg)
+          PY
